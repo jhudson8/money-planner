@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import { PresentationProvider, pctVsStart, usePresentation, useSetPresentation } from './presentation'
+import { HomeTab } from './components/HomeTab'
+import { TABS, tabFromHash, type TabId } from './navigation'
 import { CashFlowTab } from './components/CashFlowTab'
 import { ChartTab } from './components/ChartTab'
 import { InstructionsTab } from './components/InstructionsTab'
@@ -8,7 +10,6 @@ import { JsonTab } from './components/JsonTab'
 import { PlanTab } from './components/PlanTab'
 import { ScenarioBar } from './components/ScenarioBar'
 import { SummaryTab } from './components/SummaryTab'
-import { SweepTab } from './components/SweepTab'
 import { TimelineTab } from './components/TimelineTab'
 import { ChallengeTab } from './components/ChallengeTab'
 import { EndingDistributionPanel } from './components/EndingDistributionPanel'
@@ -45,26 +46,6 @@ import { historicalStartYearBounds } from './sweepAnalysis'
 import type { Plan, ScenarioLibrary } from './types'
 import { logVerificationPrompt } from './verificationPrompt'
 
-const TABS = [
-  { id: 'plan', label: 'Plan' },
-  { id: 'income', label: 'Income' },
-  { id: 'expenses', label: 'Expenses' },
-  { id: 'instructions', label: 'Instructions' },
-  { id: 'summary', label: 'Summary' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'chart', label: 'Net worth' },
-  { id: 'sweep', label: 'S&P sweep' },
-  { id: 'challenge', label: 'External AI Sanity Check' },
-  { id: 'json', label: 'JSON' },
-] as const
-
-type TabId = (typeof TABS)[number]['id']
-
-function tabFromHash(): TabId {
-  const id = window.location.hash.slice(1)
-  return TABS.find((item) => item.id === id)?.id ?? 'plan'
-}
-
 export default function App() {
   return (
     <PresentationProvider>
@@ -76,7 +57,7 @@ export default function App() {
 
 function AppInner() {
   const [library, setLibrary] = useState<ScenarioLibrary>(() => loadLibrary())
-  const [tab, setCurrentTab] = useState<TabId>(tabFromHash)
+  const [tab, setCurrentTab] = useState<TabId>(() => tabFromHash(window.location.hash))
   const navigationRef = useRef<HTMLDialogElement>(null)
   function setTab(nextTab: TabId) {
     navigationRef.current?.close()
@@ -93,10 +74,13 @@ function AppInner() {
     (tab === 'plan' || tab === 'income' || tab === 'expenses')
 
   useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab])
+
+  useEffect(() => {
     function syncTabFromHash() {
       navigationRef.current?.close()
-      const requestedTab = tabFromHash()
-      const nextTab = requestedTab === 'sweep' && !hasHistoricalAccount ? 'plan' : requestedTab
+      const nextTab = tabFromHash(window.location.hash)
       setCurrentTab(nextTab)
       if (window.location.hash !== `#${nextTab}`) {
         window.history.replaceState(window.history.state, '', `#${nextTab}`)
@@ -106,7 +90,7 @@ function AppInner() {
     syncTabFromHash()
     window.addEventListener('hashchange', syncTabFromHash)
     return () => window.removeEventListener('hashchange', syncTabFromHash)
-  }, [hasHistoricalAccount])
+  }, [])
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)')
@@ -367,7 +351,6 @@ function AppInner() {
           <div className="flex flex-wrap items-center gap-2">
             <TabList
               tab={tab}
-              onChange={setTab}
               trend={
                 projection.endNetWorth > startNW
                   ? 'up'
@@ -380,7 +363,6 @@ function AppInner() {
               endAge={endAge}
               years={years}
               depletedAge={depletedAge}
-              hasHistoricalAccount={hasHistoricalAccount}
             />
             <HeaderControls />
           </div>
@@ -414,16 +396,16 @@ function AppInner() {
           </button>
         </div>
         <nav aria-label="Pages" className="flex flex-col gap-1 p-3">
-          {TABS.filter((item) => item.id !== 'sweep' || hasHistoricalAccount).map((item) => (
-            <button
+          {TABS.map((item) => (
+            <a
               key={item.id}
-              type="button"
+              href={`#${item.id}`}
               aria-current={tab === item.id ? 'page' : undefined}
               className={`btn min-h-11 h-auto justify-start whitespace-normal py-3 text-left ${tab === item.id ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setTab(item.id)}
+              onClick={() => navigationRef.current?.close()}
             >
               {item.label}
-            </button>
+            </a>
           ))}
         </nav>
         <section aria-label="Scenario settings" className="border-t border-base-300 p-4">
@@ -437,6 +419,7 @@ function AppInner() {
       </dialog>
 
       <main className="mx-auto max-w-6xl min-w-0 px-3 py-4 sm:px-4 sm:py-6">
+        {tab === 'home' ? <HomeTab /> : null}
         {tab === 'plan' ? (
           <PlanTab
             plan={plan}
@@ -467,7 +450,6 @@ function AppInner() {
         {tab === 'timeline' ? <TimelineTab plan={plan} projection={projection} /> : null}
         {tab === 'summary' ? <SummaryTab plan={plan} projection={projection} /> : null}
         {tab === 'chart' ? <ChartTab plan={plan} projection={projection} onChange={setPlan} /> : null}
-        {tab === 'sweep' ? <SweepTab plan={plan} onChange={setPlan} /> : null}
         {tab === 'challenge' ? (
           <ChallengeTab plan={plan} projection={projection} scenarioName={scenario.name} />
         ) : null}
@@ -514,24 +496,20 @@ function HeaderControls() {
 
 function TabList({
   tab,
-  onChange,
   trend,
   startNetWorth,
   endNetWorth,
   endAge,
   years,
   depletedAge,
-  hasHistoricalAccount,
 }: {
   tab: TabId
-  onChange: (tab: TabId) => void
   trend: 'up' | 'down' | null
   startNetWorth: number
   endNetWorth: number
   endAge: number | null
   years: number
   depletedAge: number | null
-  hasHistoricalAccount: boolean
 }) {
   const presentation = usePresentation()
   const depleted = endNetWorth <= 0.005
@@ -556,12 +534,12 @@ function TabList({
       : `Projected net worth after ${years} years${endAge != null ? ` (age ${endAge})` : ''}: ${usd.format(endNetWorth)} · Started at ${usd.format(startNetWorth)} today`
 
   return (
-    <div role="tablist" className="tabs tabs-box hidden sm:flex flex-wrap min-w-0 flex-1">
-      {TABS.filter((item) => item.id !== 'sweep' || hasHistoricalAccount).map((item) => (
-        <button
+    <nav aria-label="Main navigation" className="tabs tabs-box hidden sm:flex flex-wrap min-w-0 flex-1">
+      {TABS.map((item) => (
+        <a
           key={item.id}
-          type="button"
-          role="tab"
+          href={`#${item.id}`}
+          aria-current={tab === item.id ? 'page' : undefined}
           className={`tab gap-1.5 ${tab === item.id ? 'tab-active' : ''}`}
           aria-label={
             item.id === 'summary' && trendLabel
@@ -571,7 +549,6 @@ function TabList({
                 : undefined
           }
           title={item.id === 'chart' ? chartTitle : undefined}
-          onClick={() => onChange(item.id)}
         >
           {item.label}
           {item.id === 'chart' ? (
@@ -598,9 +575,9 @@ function TabList({
               <TrendingDownIcon />
             </span>
           ) : null}
-        </button>
+        </a>
       ))}
-    </div>
+    </nav>
   )
 }
 
