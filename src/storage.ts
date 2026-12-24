@@ -178,7 +178,8 @@ function isAccount(value: unknown): value is SavingsAccount {
     typeof item.amount === 'number' &&
     typeof item.annualReturnPercent === 'number' &&
     typeof item.taxRatePercent === 'number' &&
-    typeof item.depletionOrder === 'number'
+    typeof item.depletionOrder === 'number' &&
+    (item.contributions == null || isSourceArray(item.contributions))
   )
 }
 
@@ -234,6 +235,7 @@ function requiredAccounts(accounts: SavingsAccount[]): SavingsAccount[] {
   }
   const sep = next.find((account) => account.kind === 'sepIra')
   const normalized = next.map((account) => {
+    const contributions = account.contributions == null ? undefined : migrateSources(account.contributions)
     const transfer = migrateAccountTransfer((account as unknown as Record<string, unknown>).transfer)
     const returnFields = migrateAccountReturnFields(account)
     if (account.kind === 'rothIra') {
@@ -241,9 +243,9 @@ function requiredAccounts(accounts: SavingsAccount[]): SavingsAccount[] {
         sep && account.depletionOrder === sep.depletionOrder
           ? sep.depletionOrder + 1
           : account.depletionOrder
-      return { ...account, taxRatePercent: 0, depletionOrder: order, transfer, ...returnFields }
+      return { ...account, contributions, taxRatePercent: 0, depletionOrder: order, transfer, ...returnFields }
     }
-    return { ...account, transfer, ...returnFields }
+    return { ...account, contributions, transfer, ...returnFields }
   })
   return normalized
 }

@@ -525,6 +525,7 @@ export function openingWalletFunding(plan: Plan): {
   moves: AccountMove[]
 } {
   const accounts = startingAccounts(plan)
+  applyContributions(plan, accounts, 0)
   const short = wallet(accounts)
   const need = spendingNeed(plan, 0)
   if (short.amount >= need) {
@@ -555,6 +556,7 @@ export function walletWindowFunding(plan: Plan): {
   moves: AccountMove[]
 } {
   const accounts = startingAccounts(plan)
+  applyContributions(plan, accounts, 0)
   const short = wallet(accounts)
   const windowYears = replenishYears(plan)
   const target = replenishSpendingNeed(plan, 0)
@@ -711,6 +713,23 @@ function applyAccountTransfers(
   return { tax, transferred, moves }
 }
 
+/** Deposits are external net money, not withdrawals from another account or the income budget. */
+function applyContributions(plan: Plan, accounts: AccountState[], yearOffset: number) {
+  const partContributions: Record<string, number> = {}
+  let contributions = 0
+  for (const account of accounts) {
+    const configured = plan.accounts.find((item) => item.id === account.id)
+    const amount = (configured?.contributions ?? []).reduce((sum, source) => {
+      const scheduled = sourceAmountInYear(source, yearOffset, plan.birthDate)
+      return sum + (Number.isFinite(scheduled) ? Math.max(0, scheduled) : 0)
+    }, 0)
+    account.amount += amount
+    partContributions[account.id] = amount
+    contributions += amount
+  }
+  return { contributions, partContributions }
+}
+
 export function simulate(plan: Plan): Projection {
   const years = yearsToProject(plan)
   const accounts = startingAccounts(plan)
@@ -727,6 +746,7 @@ export function simulate(plan: Plan): Projection {
   const ageToday = ageAtPlanYear(plan, 0)
   const openingTransfers = applyAccountTransfers(accounts, 0)
   const openingRmd = applyRmds(accounts, beforeOpen, ageToday, startAge)
+  const openingContributions = applyContributions(plan, accounts, 0)
   const startFlows = yearCashFlows(plan, 0)
   const zeroByPart = Object.fromEntries(accounts.map((account) => [account.id, 0]))
   const opened = spendFromWallet(plan, accounts, 0, startFlows)
@@ -747,6 +767,7 @@ export function simulate(plan: Plan): Projection {
       {
         ...startFlows,
         growth: 0,
+        ...openingContributions,
         cashFlow: -opened.paid,
         taxesPaid: openingTransfers.tax + openingRmd.tax + opened.taxesPaid,
         rmdTransferred: openingRmd.transferred,
@@ -778,6 +799,7 @@ export function simulate(plan: Plan): Projection {
       account.amount += partGrowth[account.id] ?? 0
     }
 
+    const contributions = applyContributions(plan, accounts, yearOffset)
     const transfers = applyAccountTransfers(accounts, yearOffset)
     accountMoves.push(...transfers.moves)
 
@@ -843,6 +865,7 @@ export function simulate(plan: Plan): Projection {
         {
           ...flows,
           growth,
+          ...contributions,
           cashFlow: -spent.paid,
           taxesPaid,
           rmdTransferred: rmd.transferred,
