@@ -7,7 +7,7 @@ export const TABS = [
   { id: 'summary', label: 'Summary', description: 'Read an overview of your assumptions, accounts, cash flows, and projected outcome.' },
   { id: 'timeline', label: 'Timeline', description: 'Follow major income, expense, account, and required-distribution events by year and age.' },
   { id: 'chart', label: 'Net worth', description: 'Explore projected account values, spending, refills, and required distributions. Replay historical returns when enabled.' },
-  { id: 'challenge', label: 'External AI Sanity Check', description: 'Export a review prompt so another AI can challenge the assumptions, data, and calculations.' },
+  { id: 'challenge', label: 'AI Validation', description: 'Export a review prompt so another AI can challenge the assumptions, data, and calculations.' },
   { id: 'json', label: 'JSON', description: 'Inspect, edit, import, and export the current scenario’s configuration.' },
 ] as const
 
