@@ -47,7 +47,7 @@ export function ChallengeTab({ plan, projection, scenarioName }: ChallengeTabPro
       <section className="card border border-error/40 bg-error/5 shadow-sm">
         <div className="card-body gap-4 p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-2xl font-bold">External AI Sanity Check</h2>
+            <h2 className="text-2xl font-bold">AI Validation</h2>
             <span className="badge badge-error">Try to prove it wrong</span>
           </div>
           <p className="max-w-4xl text-lg font-medium leading-relaxed">

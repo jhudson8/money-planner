@@ -103,6 +103,7 @@ export function JsonTab({ plan, onChange }: JsonTabProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-bold">Save &amp; Load</h1>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
