@@ -8,7 +8,7 @@ import type { AmountPeriod, ScheduleStep, Timing, ValueType } from '../types'
 type ScheduleStepRowProps = {
   step: ScheduleStep
   index: number
-  kind?: 'income' | 'expense'
+  kind?: 'income' | 'expense' | 'contribution'
   birthDate?: string | null
   canRemove: boolean
   dragHandle?: ReactNode
@@ -95,7 +95,7 @@ export function ScheduleStepRow({
           <span className="badge badge-sm badge-outline">Period {index + 1}</span>
           {step.once ? (
             <span className="badge badge-sm badge-ghost">
-              One-time {kind === 'income' ? 'payment' : 'cost'}
+              One-time {kind === 'contribution' ? 'deposit' : kind === 'income' ? 'payment' : 'cost'}
             </span>
           ) : null}
         </div>
@@ -230,7 +230,9 @@ export function ScheduleStepRow({
               step={step.once || amountPeriod !== 'monthly' ? 1000 : 100}
               hint={
                 step.once
-                  ? 'Counted only in the start year. Does not replace ongoing income or expenses.'
+                  ? kind === 'contribution'
+                    ? 'Deposited only in the start year. Adds to recurring contributions.'
+                    : 'Counted only in the start year. Does not replace ongoing income or expenses.'
                   : amountPeriod === 'monthly'
                     ? `${maskUsd(step.value * 12, presentation, usd)} per year in the projection`
                     : `${maskUsd(step.value / 12, presentation, usd)} per month`

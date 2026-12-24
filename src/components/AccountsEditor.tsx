@@ -52,6 +52,7 @@ import {
 } from '../simulation'
 import { setLastSpSliderAccountId } from '../spSliderFocus'
 import { NumberField } from './NumberField'
+import { AccountContributions } from './AccountContributions'
 import type { AccountKind, Plan, Projection, SavingsAccount } from '../types'
 
 type AccountsEditorProps = {
@@ -506,6 +507,13 @@ export function AccountsEditor({ plan, projection, onChange }: AccountsEditorPro
               </div>
             </div>
           )}
+          {activeAccount ? (
+            <AccountContributions
+              contributions={activeAccount.contributions ?? []}
+              birthDate={plan.birthDate}
+              onChange={(contributions) => update(activeAccount.id, { ...activeAccount, contributions })}
+            />
+          ) : null}
         </main>
       </div>
     </div>

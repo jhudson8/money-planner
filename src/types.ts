@@ -86,6 +86,8 @@ export interface SavingsAccount {
   depletionOrder: number
   /** Optional transfer rule: after a certain amount of years, sell and transfer to another account */
   transfer?: AccountTransfer
+  /** External net deposits, using the same timing and period rules as cash-flow schedules. */
+  contributions?: CashFlowSource[]
 }
 
 export interface Plan {
@@ -156,6 +158,9 @@ export interface YearProjection {
   income: number
   expenses: number
   growth: number
+  /** External deposits after investment growth, before transfers and spending. */
+  contributions?: number
+  partContributions?: Record<string, number>
   cashFlow: number
   taxesPaid: number
   rmdTransferred: number

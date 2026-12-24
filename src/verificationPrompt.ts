@@ -209,7 +209,7 @@ function accountYearLines(
       applied == null ? 'n/a (no growth in y0)' : `${applied.toFixed(2)}% applied`
     return (
       `  • ${name}: $${$(start)} → $${$(end)} | growth $${$(growth$)} (${pct(growthPctOfStart)})` +
-      ` | Δ $${$(change$)} (${pct(changePctOfStart)}) | rate ${appliedLabel}`
+      ` | contributions $${$(point.partContributions?.[account.id] ?? 0)} | Δ $${$(change$)} (${pct(changePctOfStart)}) | rate ${appliedLabel}`
     )
   })
 }
@@ -223,7 +223,7 @@ function yearBlock(plan: Plan, projection: Projection, point: YearProjection, ye
   const header =
     `YEAR ${point.yearOffset} (${calendarYearAtOffset(point.yearOffset)}, age ${age})` +
     ` | NW=$${$(point.netWorth)} | income=$${$(point.income)} | expenses=$${$(point.expenses)}` +
-    ` | totalGrowth=$${$(point.growth)} | taxes=$${$(point.taxesPaid)}` +
+    ` | contributions=$${$(point.contributions ?? 0)} | totalGrowth=$${$(point.growth)} | taxes=$${$(point.taxesPaid)}` +
     ` | walletSpend=$${$(Math.abs(point.cashFlow))} | walletRefill=$${$(point.walletRefill)}` +
     ` | rmdGross=$${$(point.rmdTransferred)}`
 
@@ -374,6 +374,7 @@ function buildAccountRulesForPlan(plan: Plan, years: number): {
       kind: account.kind,
       rules: bits.join(' '),
       balance: Math.round(account.amount),
+      contributions: account.contributions ?? [],
       returnMode: account.returnMode ?? 'flat',
       returnDetail,
       taxRatePercent,
@@ -423,7 +424,7 @@ const PLAN_RULES = `PLAN / ENGINE RULES (simplified model — do not invent IRS 
 - replenishYears: cadence refill target = sum of max(0,exp−inc) over the next replenishYears. keepWalletFull=false: optional refill when yearOffset % replenishYears == 0, and always when wallet < that year's need. keepWalletFull=true: after each year optionally top up so wallet still holds a full window (skip pure cadence).
 - replenishWaitMode gates OPTIONAL cadence/top-up only: off = allow; yoyGrowth = primary longTerm must be up ≥ replenishGrowthPercent vs prior year; recoverHigh = primary longTerm must be at/above its prior post-growth peak after a drop. REQUIRED refill when wallet cannot cover the year's need always runs.
 - buyDipEnabled: when the primary longTerm return is down by at least buyDipTriggerPercent in one year, retain only the next year of net spending in the wallet and move excess wallet cash to primary longTerm. Maintain that one-year wallet until the primary market-return index recovers to its prior peak, then resume the normal replenish policy.
-- Year order for y≥1: RMD → growth → scheduled transfer → cadence refill → spend → optional keep-full top-up. y0: opening transfers/RMDs/spend from wallet; no investment growth.
+- Year order for y≥1: RMD → growth → external account contributions → scheduled transfer → cadence refill → spend → optional keep-full top-up. y0: opening transfers/RMDs, external contributions, then spend from wallet; no investment growth.
 - Verify EVERY year and EVERY account against ACCOUNT KIND RULES, PER-ACCOUNT RULES, and these PLAN RULES. Recalculate anything that looks off.`
 
 export function buildVerificationPrompt(
@@ -513,6 +514,7 @@ export function logVerificationPrompt(
       kind: account.kind,
       id: account.id,
       balance: Math.round(account.amount),
+      contributions: account.contributions ?? [],
       returnMode: account.returnMode ?? 'flat',
       flatPercentOrHistoricalStart: path ? path.startYear : account.annualReturnPercent,
       historicalReturnsPercent: path?.returns.map((r) => Number(r.toFixed(2))) ?? null,

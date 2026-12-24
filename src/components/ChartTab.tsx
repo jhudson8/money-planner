@@ -624,12 +624,15 @@ export function ChartTab({ plan, projection, onChange }: ChartTabProps) {
               </p>
             </>
           ) : null}
-          {todayPoint && todayDrop > 0.5 ? (
+          {todayPoint && (todayDrop > 0.5 || (todayPoint.contributions ?? 0) > 0.005) ? (
             <div className="alert mt-2">
               <span>
-                The first chart year is after this year&apos;s spending and tax, not the{' '}
+                The first chart year includes this year&apos;s contributions, spending and tax, rather than just the{' '}
                 {maskUsd(projection.startNetWorth, presentation, usd)} entered as total savings today. Started{' '}
                 {maskUsd(projection.startNetWorth, presentation, usd)}
+                {(todayPoint.contributions ?? 0) > 0.005
+                  ? ` · contributions ${maskUsd(todayPoint.contributions ?? 0, presentation, usd)}`
+                  : ''}
                 {todayPoint.taxesPaid > 0.005
                   ? ` · tax on sales ${maskUsd(todayPoint.taxesPaid, presentation, usd)}`
                   : ''}
@@ -1050,6 +1053,9 @@ function YearTooltip({
         ) : null}
         {point.yearOffset > 0
           ? ` · growth ${relMoney(point.growth, presentation, startNetWorth)}`
+          : ''}
+        {(point.contributions ?? 0) > 0.005
+          ? ` · contributions ${relMoney(point.contributions ?? 0, presentation, startNetWorth)}`
           : ''}
         {isRmdYear(point) ? (
           <span className="text-info"> · click marker for RMD sale</span>
