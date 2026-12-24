@@ -8,7 +8,6 @@ import { JsonTab } from './components/JsonTab'
 import { PlanTab } from './components/PlanTab'
 import { ScenarioBar } from './components/ScenarioBar'
 import { SummaryTab } from './components/SummaryTab'
-import { SweepTab } from './components/SweepTab'
 import { TimelineTab } from './components/TimelineTab'
 import { ChallengeTab } from './components/ChallengeTab'
 import { EndingDistributionPanel } from './components/EndingDistributionPanel'
@@ -53,7 +52,6 @@ const TABS = [
   { id: 'summary', label: 'Summary' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'chart', label: 'Net worth' },
-  { id: 'sweep', label: 'S&P sweep' },
   { id: 'challenge', label: 'External AI Sanity Check' },
   { id: 'json', label: 'JSON' },
 ] as const
@@ -95,8 +93,7 @@ function AppInner() {
   useEffect(() => {
     function syncTabFromHash() {
       navigationRef.current?.close()
-      const requestedTab = tabFromHash()
-      const nextTab = requestedTab === 'sweep' && !hasHistoricalAccount ? 'plan' : requestedTab
+      const nextTab = tabFromHash()
       setCurrentTab(nextTab)
       if (window.location.hash !== `#${nextTab}`) {
         window.history.replaceState(window.history.state, '', `#${nextTab}`)
@@ -106,7 +103,7 @@ function AppInner() {
     syncTabFromHash()
     window.addEventListener('hashchange', syncTabFromHash)
     return () => window.removeEventListener('hashchange', syncTabFromHash)
-  }, [hasHistoricalAccount])
+  }, [])
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)')
@@ -380,7 +377,6 @@ function AppInner() {
               endAge={endAge}
               years={years}
               depletedAge={depletedAge}
-              hasHistoricalAccount={hasHistoricalAccount}
             />
             <HeaderControls />
           </div>
@@ -414,7 +410,7 @@ function AppInner() {
           </button>
         </div>
         <nav aria-label="Pages" className="flex flex-col gap-1 p-3">
-          {TABS.filter((item) => item.id !== 'sweep' || hasHistoricalAccount).map((item) => (
+          {TABS.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -467,7 +463,6 @@ function AppInner() {
         {tab === 'timeline' ? <TimelineTab plan={plan} projection={projection} /> : null}
         {tab === 'summary' ? <SummaryTab plan={plan} projection={projection} /> : null}
         {tab === 'chart' ? <ChartTab plan={plan} projection={projection} onChange={setPlan} /> : null}
-        {tab === 'sweep' ? <SweepTab plan={plan} onChange={setPlan} /> : null}
         {tab === 'challenge' ? (
           <ChallengeTab plan={plan} projection={projection} scenarioName={scenario.name} />
         ) : null}
@@ -521,7 +516,6 @@ function TabList({
   endAge,
   years,
   depletedAge,
-  hasHistoricalAccount,
 }: {
   tab: TabId
   onChange: (tab: TabId) => void
@@ -531,7 +525,6 @@ function TabList({
   endAge: number | null
   years: number
   depletedAge: number | null
-  hasHistoricalAccount: boolean
 }) {
   const presentation = usePresentation()
   const depleted = endNetWorth <= 0.005
@@ -557,7 +550,7 @@ function TabList({
 
   return (
     <div role="tablist" className="tabs tabs-box hidden sm:flex flex-wrap min-w-0 flex-1">
-      {TABS.filter((item) => item.id !== 'sweep' || hasHistoricalAccount).map((item) => (
+      {TABS.map((item) => (
         <button
           key={item.id}
           type="button"
