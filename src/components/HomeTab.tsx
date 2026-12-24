@@ -108,7 +108,7 @@ export function HomeTab() {
       <aside className="rounded-box border border-base-300 bg-base-100 px-5 py-4 text-sm leading-relaxed text-base-content/65">
         <span className="font-semibold text-base-content">Use the model to ask better questions.</span>{' '}
         Projections follow your assumptions; they are not guaranteed outcomes. Try different returns,
-        spending levels, and wallet sizes. Scenarios are saved in this browser. JSON lets you keep a
+        spending levels, and wallet sizes. Scenarios are saved in this browser. Save &amp; Load lets you keep a
         separate copy; a bookmark opens a page, not a shared copy of your financial data.
       </aside>
     </div>
