@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { formatNumberEdit, groupNumberText, type NumberSelection } from '../groupedNumber'
 
 type NumberFieldProps = {
   label: string
@@ -18,7 +19,7 @@ const MASK_DISPLAY = '••••••'
 
 function toDraft(value: number, grouped: boolean): string {
   if (!Number.isFinite(value)) return ''
-  return grouped ? maskGrouped(String(value)) : String(value)
+  return grouped ? groupNumberText(String(value)) : String(value)
 }
 
 function parseNumber(raw: string): number | null {
@@ -26,39 +27,6 @@ function parseNumber(raw: string): number | null {
   if (cleaned === '' || cleaned === '-' || cleaned === '.' || cleaned === '-.') return null
   const next = Number(cleaned)
   return Number.isFinite(next) ? next : null
-}
-
-function maskGrouped(raw: string): string {
-  const trimmed = raw.trim()
-  if (trimmed === '') return ''
-  const negative = trimmed.startsWith('-')
-  const body = negative ? trimmed.slice(1) : trimmed
-  const cleaned = body.replace(/[^\d.]/g, '')
-  if (cleaned === '' || cleaned === '.') return `${negative ? '-' : ''}${cleaned}`
-
-  const dot = cleaned.indexOf('.')
-  const hasDot = dot !== -1
-  const intRaw = hasDot ? cleaned.slice(0, dot) : cleaned
-  const fracRaw = hasDot ? cleaned.slice(dot + 1).replace(/\./g, '') : ''
-  const intGrouped = intRaw === '' ? '0' : Number(intRaw).toLocaleString('en-US')
-  const sign = negative ? '-' : ''
-  return hasDot ? `${sign}${intGrouped}.${fracRaw}` : `${sign}${intGrouped}`
-}
-
-function digitCountBefore(value: string, caret: number): number {
-  return (value.slice(0, caret).match(/\d/g) ?? []).length
-}
-
-function caretFromDigitCount(value: string, digits: number): number {
-  if (digits <= 0) return value.startsWith('-') ? 1 : 0
-  let seen = 0
-  for (let index = 0; index < value.length; index += 1) {
-    if (/\d/.test(value[index] ?? '')) {
-      seen += 1
-      if (seen >= digits) return index + 1
-    }
-  }
-  return value.length
 }
 
 export function NumberField({
@@ -76,22 +44,31 @@ export function NumberField({
   const grouped = prefix === '$'
   const focused = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const caretRef = useRef<number | null>(null)
-  const [draft, setDraft] = useState(() => toDraft(value, grouped))
+  const beforeEdit = useRef<NumberSelection | null>(null)
+  const [edit, setEdit] = useState<{ text: string; selection?: NumberSelection }>(() => ({ text: toDraft(value, grouped) }))
+  const draft = edit.text
 
   useEffect(() => {
     if (!focused.current) {
-      setDraft(toDraft(value, grouped))
+      setEdit({ text: toDraft(value, grouped) })
     }
   }, [value, grouped])
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const input = inputRef.current
-    const caret = caretRef.current
-    if (input == null || caret == null) return
-    input.setSelectionRange(caret, caret)
-    caretRef.current = null
-  }, [draft])
+    if (!input || !grouped) return
+    function captureSelection() {
+      beforeEdit.current = { start: input!.selectionStart ?? 0, end: input!.selectionEnd ?? 0 }
+    }
+    input.addEventListener('beforeinput', captureSelection)
+    return () => input.removeEventListener('beforeinput', captureSelection)
+  }, [grouped, masked])
+
+  useLayoutEffect(() => {
+    if (edit.selection && focused.current) {
+      inputRef.current?.setSelectionRange(edit.selection.start, edit.selection.end)
+    }
+  }, [edit])
 
   function commitDraft(raw: string) {
     const next = parseNumber(raw)
@@ -131,25 +108,39 @@ export function NumberField({
               focused.current = false
               const next = parseNumber(draft)
               if (next === null) {
-                setDraft(toDraft(value, grouped))
+                setEdit({ text: toDraft(value, grouped) })
                 return
               }
-              setDraft(toDraft(next, grouped))
+              setEdit({ text: toDraft(next, grouped) })
             }}
             onChange={(event) => {
-              const raw = event.target.value
+              let raw = event.target.value
               if (!grouped) {
-                setDraft(raw)
+                setEdit({ text: raw })
                 commitDraft(raw)
                 return
               }
-              const maskedVal = maskGrouped(raw)
-              caretRef.current = caretFromDigitCount(
-                maskedVal,
-                digitCountBefore(raw, event.target.selectionStart ?? raw.length),
-              )
-              setDraft(maskedVal)
-              commitDraft(maskedVal)
+              let start = event.target.selectionStart ?? raw.length
+              let end = event.target.selectionEnd ?? start
+              const previousSelection = beforeEdit.current
+              beforeEdit.current = null
+              const inputType = (event.nativeEvent as InputEvent).inputType
+              // A separator is presentation only. Deleting it must remove the adjacent
+              // digit rather than immediately putting the comma back in the same place.
+              if (previousSelection && previousSelection.start === previousSelection.end &&
+                  raw !== draft && raw.replace(/,/g, '') === draft.replace(/,/g, '')) {
+                if (inputType === 'deleteContentBackward' && start > 0) {
+                  raw = raw.slice(0, start - 1) + raw.slice(start)
+                  start -= 1
+                  end = start
+                } else if (inputType === 'deleteContentForward' && start < raw.length) {
+                  raw = raw.slice(0, start) + raw.slice(start + 1)
+                  end = start
+                }
+              }
+              const next = formatNumberEdit(raw, { start, end })
+              setEdit(next)
+              commitDraft(next.text)
             }}
           />
         )}
